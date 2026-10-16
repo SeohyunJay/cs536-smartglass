@@ -1,0 +1,28 @@
+# Android and IDE generated state
+.gradle/
+.idea/
+**/build/
+local.properties
+*.iml
+.cxx/
+.externalNativeBuild/
+
+# Credentials and signing material
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+key.properties
+
+# Local experiments, device identifiers, camera footage
+data/*
+!data/README.md
+*.mp4
+*.mkv
+*.apk
+*.aab
+
+# OS files
+Thumbs.db
+.DS_Store
