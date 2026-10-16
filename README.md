@@ -8,12 +8,13 @@ Build a custom glasses-camera streaming application with playback in a custom
 Android phone application and a laptop display of the received content.
 Part B is deferred until Part A works reliably.
 
-Status: repository preparation only. No camera or streaming application has
-been implemented or validated yet.
+Status: the starter app runs on the phone and glasses (user verified).
+A camera-preview probe is implemented and Java compilation checked; camera
+operation on AIR 2 awaits device testing. Streaming is not implemented yet.
 
 ## Layout
 
-- `android/`: future Android Studio project for glasses and phone applications.
+- `android/`: Android Studio project snapshot with the AIR 2 camera-preview probe.
 - `docs/part-a.md`: implementation gates and acceptance checklist.
 - `scripts/check-devices.ps1`: read-only device/API/ABI inventory using ADB.
 - `data/`: local measurements; raw recordings and device inventories stay out of Git.
@@ -31,8 +32,10 @@ The script uses the default per-user Android SDK path. Override with `-AdbPath`
 if Android Studio uses another SDK location. When multiple devices are attached,
 all subsequent device-specific commands must use `adb -s SERIAL ...`.
 
-Next, implement a minimal glasses camera preview and query supported capture
-sizes/frame rates before choosing the streaming encoder or transport.
+Run the app on AIR 2 and allow camera permission. Verify a live preview and an
+increasing frame count for 60 seconds. In Logcat filter by `SmartGlassCamera`
+to inspect supported preview sizes, FPS ranges, and camera errors.
+This is a capture check, not the end-to-end Part A streaming test.
 
 ## Version control
 
