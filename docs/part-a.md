@@ -1,38 +1,28 @@
-# Part A implementation gates
+# Part A baseline checklist
 
-## 1. Device access
+## Completed
 
-- [ ] Both devices appear as `device` in `adb devices -l`.
-- [ ] Record model, Android version, API level, and ABI.
-- [ ] Install and launch a minimal APK on AIR 2.
+- [x] Install and run on AIR 2 and OnePlus (user verified).
+- [x] Camera permission and live capture on AIR 2 (user verified).
+- [x] Enumerate supported preview sizes/FPS in diagnostic logs.
+- [x] Local JPEG transport over the OnePlus hotspot.
+- [x] Receive and display frames in the custom phone app.
+- [x] Frame IDs, byte counts, timing and errors in diagnostics.
+- [x] Bounded encoding and latest-frame storage.
+- [x] Stop/Connect and glasses sender restart recovery (user verified).
+- [x] Phone receiver mirrored on laptop over USB (user verified).
+- [x] More than one minute of operation; screenshot shows 232 seconds.
 
-## 2. Camera capture
+See validation-part-a.md for measurements and limits. BONUS-PartA marks this
+working baseline; it does not represent completion of future class obligations.
 
-- [ ] Obtain camera permission and display a live preview on AIR 2.
-- [ ] Enumerate camera IDs, capture sizes, and supported frame rates.
-- [ ] Verify camera release and reacquisition when pausing/resuming.
-- [ ] Verify available encoder capabilities before selecting a codec.
+## Remaining documentation and course obligations
 
-## 3. Glasses to phone
+- [ ] Record glasses firmware/API/ABI and complete device inventory.
+- [ ] Confirm instructor acceptance of USB phone mirroring for laptop display.
+- [ ] Optional five-minute stability run and diagnosis of the observed error.
+- [ ] In-class demo and required submission.
 
-- [ ] Establish a controlled local wireless connection.
-- [ ] Receive and display camera frames in our phone app.
-- [ ] Add frame sequence numbers, byte counters, error logging, and timestamps.
-- [ ] Bound queues to prevent unbounded latency and memory use.
-- [ ] Handle disconnect and reconnect without restarting both devices.
-
-Transport and encoding are intentionally undecided until capture works.
-Initial low-resolution settings are engineering targets, not assignment rules.
-
-## 4. Laptop and acceptance
-
-- [ ] Display the phone's received stream on the laptop.
-- [ ] Confirm whether USB screen mirroring meets the instructor's laptop expectation.
-- [ ] Demonstrate continuous end-to-end operation for more than 60 seconds.
-- [ ] Perform an additional five-minute stability run.
-- [ ] Document setup, device versions, network topology, and measured behavior.
-- [ ] Commit working source and create `BONUS-PartA` only after validation.
-
-Cross-device timestamps cannot be directly subtracted for one-way latency without
-clock alignment. Start with within-device durations and clearly defined counters.
-Keep the initial streaming implementation independent of AI functionality.
+Cross-device timestamps cannot establish one-way latency without clock alignment.
+The implementation uses JPEG, not hardware video encoding. No hardware encoder
+capability claim or AI feature is included in this baseline.

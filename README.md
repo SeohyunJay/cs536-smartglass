@@ -11,7 +11,8 @@ Part B is deferred until Part A works reliably.
 Status: the starter app runs on the phone and glasses (user verified).
 Camera preview works on AIR 2 (user verified). A local JPEG sender and Android
 receiver are implemented; Java compilation and localhost protocol tests pass.
-Device-to-device streaming and the laptop display still require validation.
+Wireless streaming and the laptop display are user verified, including Stop/Connect
+and reopening the glasses sender. See docs/validation-part-a.md for evidence and limits.
 
 ## Layout
 
@@ -20,7 +21,16 @@ Device-to-device streaming and the laptop display still require validation.
 - `scripts/check-devices.ps1`: read-only device/API/ABI inventory using ADB.
 - `data/`: local measurements; raw recordings and device inventories stay out of Git.
 
-## First checkpoint
+## Run the streaming demo
+
+Open the `android` directory in Android Studio and let Gradle sync. Install the
+same app on both devices. Connect AIR 2 to the OnePlus hotspot. On AIR 2 choose
+**Glasses: start camera sender**. On OnePlus choose **Phone: receive video**, enter
+the glasses' displayed IPv4 address, and tap Connect. Allow requested permissions.
+Mirror OnePlus using Android Studio's Running Devices panel over USB.
+See docs/streaming-test.md for detailed steps and limitations.
+
+## Device diagnostics
 
 Connect both devices with data-capable USB cables, unlock the phone, and accept
 any USB-debugging authorization prompts on the devices. In PowerShell run:
@@ -43,5 +53,5 @@ This is a capture check, not the end-to-end Part A streaming test.
 Use a private GitHub repository named `cs536-smartglass`. Keep source, build
 configuration, documentation, and analysis scripts in Git. Exclude credentials,
 machine-specific SDK paths, build products, and raw camera recordings.
-Do not create the `BONUS-PartA` tag until the complete pipeline passes the
-acceptance checklist. No remote repository has been created by this scaffold.
+Repository: https://github.com/SeohyunJay/cs536-smartglass
+The `BONUS-PartA` tag identifies the user-tested streaming baseline.

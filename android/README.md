@@ -10,7 +10,8 @@ endpoint. The phone requests and displays frames. UI is created in Java;
 activity_main.xml is unused.
 
 See ../docs/streaming-test.md for setup, implementation limits, and validation.
-Camera preview is hardware verified. The new wireless stream is not yet verified.
-Java compilation and localhost protocol tests passed; full Gradle build pending.
+Camera preview, wireless streaming, recovery, and laptop display are user verified.
+Java compilation and localhost protocol tests passed; user successfully built and ran the app.
 
 Camera API reference: https://gitee.com/inmolens/docs/blob/master/README.en.md
+

@@ -33,13 +33,14 @@ password-protected hotspot. Anyone able to reach port 8080 can request frames.
 Do not expose it to the Internet. One receiver is intended. /frame.jpg serves
 repeated JPEG images, not H.264 or multipart MJPEG.
 
-Part A remains incomplete until the laptop displays the phone's received stream
-and the entire path works for more than one minute. USB phone screen mirroring is
-planned, subject to instructor acceptance. No BONUS-PartA tag is created yet.
+The user has verified the entire path including USB phone mirroring for more than
+one minute. See validation-part-a.md. Instructor acceptance of this display method
+remains to be confirmed. BONUS-PartA identifies the tested baseline.
 
 ## Validation
 
 - All Java sources compile against Android API 37 with Java release 11.
 - Localhost test passes: empty response, binary body, ID/rotation, invalid route,
   disconnect recovery, stale-frame rejection, and port reuse after shutdown.
-- Full Gradle build, wireless stream, lifecycle checks, and laptop display pending.
+- User confirmed successful build/run, wireless streaming, recovery, and laptop display.
+
