@@ -9,12 +9,13 @@ Android phone application and a laptop display of the received content.
 Part B is deferred until Part A works reliably.
 
 Status: the starter app runs on the phone and glasses (user verified).
-A camera-preview probe is implemented and Java compilation checked; camera
-operation on AIR 2 awaits device testing. Streaming is not implemented yet.
+Camera preview works on AIR 2 (user verified). A local JPEG sender and Android
+receiver are implemented; Java compilation and localhost protocol tests pass.
+Device-to-device streaming and the laptop display still require validation.
 
 ## Layout
 
-- `android/`: Android Studio project snapshot with the AIR 2 camera-preview probe.
+- `android/`: Android Studio project snapshot with sender and receiver modes.
 - `docs/part-a.md`: implementation gates and acceptance checklist.
 - `scripts/check-devices.ps1`: read-only device/API/ABI inventory using ADB.
 - `data/`: local measurements; raw recordings and device inventories stay out of Git.

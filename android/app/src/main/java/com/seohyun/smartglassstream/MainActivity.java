@@ -4,6 +4,16 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.ImageFormat;
+import android.graphics.YuvImage;
+import android.graphics.Rect;
+import java.io.ByteArrayOutputStream;
+import java.net.NetworkInterface;
+import java.net.Inet4Address;
+import java.util.Collections;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicBoolean;
 import android.hardware.Camera;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -23,6 +33,11 @@ import java.util.Locale;
 public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private static final String TAG = "SmartGlassCamera";
     private static final int CAMERA_PERMISSION = 10;
+    private FrameServer frameServer;
+    private final ExecutorService encoder = Executors.newSingleThreadExecutor();
+    private final AtomicBoolean encoding = new AtomicBoolean();
+    private long lastEncode;
+    private String networkAddress = "";
     private Camera camera;
     private SurfaceView preview;
     private TextView status;
@@ -119,6 +134,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 Log.i(TAG, "Supported FPS range=" + range[0] + ".." + range[1] + " (1000 units/fps)");
             }
             parameters.setPreviewSize(chosen.width, chosen.height);
+            if (!parameters.getSupportedPreviewFormats().contains(ImageFormat.NV21)) {
+                throw new IllegalStateException("NV21 preview format is unavailable");
+            }
+            parameters.setPreviewFormat(ImageFormat.NV21);
             camera.setParameters(parameters);
             Camera.Size actual = camera.getParameters().getPreviewSize();
             captureSize = actual.width + "x" + actual.height;
@@ -136,6 +155,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             previewHeight = orientation % 180 == 0 ? actual.height : actual.width;
             fitPreview();
             camera.setPreviewDisplay(preview.getHolder());
+            frameServer = new FrameServer();
+            FrameServer activeServer = frameServer;
+            networkAddress = localAddresses();
+            final int jpegRotation = orientation;
+            lastEncode = 0;
             frames = 0;
             startTime = lastUpdate = SystemClock.elapsedRealtime();
             camera.setErrorCallback((error, source) -> {
@@ -146,18 +170,31 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             camera.setPreviewCallback((data, source) -> {
                 frames++;
                 long now = SystemClock.elapsedRealtime();
+                if (data != null && now - lastEncode >= 200 && encoding.compareAndSet(false, true)) {
+                    lastEncode = now;
+                    byte[] copy = data.clone();
+                    encoder.execute(() -> {
+                        try {
+                            ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+                            boolean ok = new YuvImage(copy, ImageFormat.NV21, actual.width, actual.height, null)
+                                    .compressToJpeg(new Rect(0, 0, actual.width, actual.height), 60, jpeg);
+                            if (ok) activeServer.publish(jpeg.toByteArray(), jpegRotation);
+                        } catch (RuntimeException error) { Log.e(TAG, "JPEG encoding failed", error); }
+                        finally { encoding.set(false); }
+                    });
+                }
                 if (now - lastUpdate >= 1000) {
                     double seconds = (now - startTime) / 1000.0;
                     String message = String.format(Locale.US,
-                            "Camera 0 | %s\nFrames: %d | %.1f fps avg | %.0fs",
-                            captureSize, frames, frames / seconds, seconds);
+                            "Sender IP: %s\n%s | Capture: %.1f fps | %.0fs",
+                            networkAddress, captureSize, frames / seconds, seconds);
                     status.setText(message);
                     Log.i(TAG, message.replace('\n', ' '));
                     lastUpdate = now;
                 }
             });
             camera.startPreview();
-            status.setText("Camera 0 | " + captureSize + "\nWaiting for frames...");
+            status.setText("Sender IP: " + networkAddress + "\nWaiting for frames...");
         } catch (Exception error) {
             Log.e(TAG, "Cannot start preview", error);
             releaseCamera();
@@ -178,7 +215,26 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
     }
 
+    private String localAddresses() {
+        StringBuilder result = new StringBuilder();
+        try {
+            for (NetworkInterface adapter : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!adapter.isUp() || adapter.isLoopback()) continue;
+                for (java.net.InetAddress ip : Collections.list(adapter.getInetAddresses())) {
+                    if (ip instanceof Inet4Address && !ip.isLoopbackAddress() && !ip.isLinkLocalAddress()) {
+                        if (result.length() > 0) result.append(" | ");
+                        result.append(ip.getHostAddress());
+                    }
+                }
+            }
+        } catch (Exception error) { Log.w(TAG, "Address lookup", error); }
+        return result.length() == 0 ? "No Wi-Fi IPv4 - connect and reopen" : result.toString();
+    }
+
+    @Override protected void onDestroy() { encoder.shutdownNow(); super.onDestroy(); }
+
     private void releaseCamera() {
+        if (frameServer != null) { frameServer.close(); frameServer = null; }
         Camera oldCamera = camera;
         camera = null;
         if (oldCamera == null) return;
