@@ -28,6 +28,10 @@ public class LauncherActivity extends Activity {
         receiver.setText("Phone: receive video");
         receiver.setOnClickListener(v -> launch(ReceiverActivity.class));
         layout.addView(receiver);
+        Button assistant = new Button(this);
+        assistant.setText("Paper Airplane Assistant (phone)");
+        assistant.setOnClickListener(v -> launch(AssistantActivity.class));
+        layout.addView(assistant);
         setContentView(layout);
         sender.requestFocus();
     }

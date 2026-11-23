@@ -41,6 +41,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private Camera camera;
     private SurfaceView preview;
     private TextView status;
+    private TextView instructionOverlay;
+    private HudServer hudServer;
+    private int hudVersion;
     private boolean resumed;
     private boolean surfaceReady;
     private long frames;
@@ -64,6 +67,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         status.setPadding(12, 8, 12, 8);
         status.setText("Waiting for camera permission...");
         root.addView(status, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+        instructionOverlay=new TextView(this);instructionOverlay.setTextColor(Color.WHITE);
+        instructionOverlay.setBackgroundColor(0xDD000000);instructionOverlay.setTextSize(18);
+        instructionOverlay.setPadding(12,8,12,8);instructionOverlay.setMaxLines(6);
+        root.addView(instructionOverlay,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
         setContentView(root);
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> fitPreview());
         preview.getHolder().addCallback(this);
@@ -156,6 +163,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             fitPreview();
             camera.setPreviewDisplay(preview.getHolder());
             frameServer = new FrameServer();
+            try {
+                int version=++hudVersion;
+                hudServer=new HudServer(message -> runOnUiThread(() -> {if(resumed&&version==hudVersion)instructionOverlay.setText(message);}));
+                instructionOverlay.setText("Assistant display code: "+hudServer.code+"\nEnter this on the phone to show instructions here.");
+            } catch(java.io.IOException error) { instructionOverlay.setText("Instruction channel unavailable; use phone.");Log.w(TAG,"HUD channel",error); }
             FrameServer activeServer = frameServer;
             networkAddress = localAddresses();
             final int jpegRotation = orientation;
@@ -234,6 +246,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     @Override protected void onDestroy() { encoder.shutdownNow(); super.onDestroy(); }
 
     private void releaseCamera() {
+        hudVersion++;
+        if(hudServer!=null){hudServer.close();hudServer=null;}
         if (frameServer != null) { frameServer.close(); frameServer = null; }
         Camera oldCamera = camera;
         camera = null;

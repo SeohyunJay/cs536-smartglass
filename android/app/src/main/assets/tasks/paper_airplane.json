@@ -1,0 +1,53 @@
+{
+  "id": "paper_airplane_v1",
+  "name": "Paper Airplane Assistant",
+  "context": "Make a simple dart airplane from one rectangular sheet. Start in portrait orientation on a clear table. Judge only the visible result of the current step, not hidden folds or prior actions. Ask for a clearer angle when needed. No scissors, glue, or tools are needed.",
+  "steps": [
+    {
+      "id": "center_crease",
+      "number": 1,
+      "instruction": "Fold the paper in half lengthwise, press the crease, then unfold it. Show the open sheet with the center crease visible.",
+      "expected": "An unfolded rectangular sheet with one lengthwise center crease.",
+      "evidence": "The whole open sheet and a crease running along its long central axis are visible.",
+      "incorrect_states": "Still folded in half; a widthwise crease; no visible crease. A faint crease is uncertain, not proof of completion.",
+      "reference_image": null
+    },
+    {
+      "id": "upper_corners",
+      "number": 2,
+      "instruction": "Fold both upper corners inward so their edges meet the center crease. Show both folds from above.",
+      "expected": "Two triangular upper corner flaps meet along the center, creating a pointed top above a broad lower rectangle.",
+      "evidence": "Both triangular flaps, their meeting edges, and the top point are visible and approximately symmetric.",
+      "incorrect_states": "Only one corner folded; edges visibly far from the center; major overlap or asymmetry. Occluded corners are uncertain.",
+      "reference_image": null
+    },
+    {
+      "id": "narrow_nose",
+      "number": 3,
+      "instruction": "Fold each slanted upper edge inward toward the center crease again to make a narrower point. Show the entire paper from above.",
+      "expected": "A narrower elongated pointed nose with a second pair of inward folds and a broader lower section.",
+      "evidence": "Both new folded edges meet near the center and the nose is visibly narrower than the first corner folds.",
+      "incorrect_states": "Only the first pair of corner folds; only one second fold; large gap or overlap. If first and second folds cannot be distinguished, return uncertain.",
+      "reference_image": null
+    },
+    {
+      "id": "body_fold",
+      "number": 4,
+      "instruction": "Fold the paper in half along the original center crease, keeping the earlier folded layers on the outside. Hold it sideways so both layers can be seen.",
+      "expected": "A closed, narrow half-profile airplane body with the nose and aligned outer folded layers visible.",
+      "evidence": "The center fold closes the two sides, the nose remains pointed, and side layers are reasonably aligned.",
+      "incorrect_states": "Paper still open; folded across its width; large misalignment. Do not claim hidden layer placement is verified from one side alone.",
+      "reference_image": null
+    },
+    {
+      "id": "wings",
+      "number": 5,
+      "instruction": "Fold one wing down so its upper edge meets the bottom edge of the body. Turn the plane over and match the second wing. Spread both wings and show them from above.",
+      "expected": "A dart airplane with a central body and two distinct approximately symmetric wings opened on either side.",
+      "evidence": "Both wings, pointed nose, and central body are visible; wing folds are distinct from the earlier nose folds.",
+      "incorrect_states": "Only one wing; wings still closed together; strongly unequal wings; hidden underside. If both wings cannot be seen, request a clearer view.",
+      "reference_image": null
+    }
+  ],
+  "source_method": "https://www.foldnfly.com/1.html"
+}

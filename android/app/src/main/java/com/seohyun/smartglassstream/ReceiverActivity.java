@@ -13,6 +13,7 @@ import java.io.*;
 import java.net.*;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
+import com.seohyun.smartglassstream.assistant.FrameSnapshot;
 
 public class ReceiverActivity extends Activity {
     private EditText address;
@@ -20,6 +21,12 @@ public class ReceiverActivity extends Activity {
     private ImageView image;
     private Session session;
     private Bitmap displayed;
+    private FrameSnapshot latestFrame;
+    protected final FrameSnapshot latestFrame() { return latestFrame; }
+    protected void addAssistantControls(LinearLayout root) { }
+    protected void streamEvent(String name,Object... values) { }
+    private String connectedHost="";
+    protected final String glassesHost() { return connectedHost; }
     private static final class Session {
         volatile boolean active = true;
         volatile HttpURLConnection connection;
@@ -50,6 +57,7 @@ public class ReceiverActivity extends Activity {
         status = new TextView(this);
         status.setText("Start the glasses sender, then enter its Wi-Fi IP above.");
         root.addView(status);
+        addAssistantControls(root);
         image = new ImageView(this);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         root.addView(image, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -68,6 +76,7 @@ public class ReceiverActivity extends Activity {
         } catch (IllegalArgumentException error) { status.setText("Enter the glasses' IPv4 address only (no http:// or port)."); return; }
         getPreferences(0).edit().putString("address", host).apply();
         Session current = new Session();
+        connectedHost=host;
         session = current;
         status.setText("Connecting to " + host + "...");
         current.thread = new Thread(() -> receive(current, host), "frame-receiver");
@@ -76,6 +85,7 @@ public class ReceiverActivity extends Activity {
     private void receive(Session current, String host) {
         long received = 0, bytes = 0, failures = 0, lastFrame = -1;
         long started = SystemClock.elapsedRealtime();
+        long previousReceived=0;
         while (current.active) {
             long begin = SystemClock.elapsedRealtime();
             HttpURLConnection connection = null;
@@ -95,6 +105,13 @@ public class ReceiverActivity extends Activity {
                 if (length <= 0 || length > 2 * 1024 * 1024) throw new IOException("Invalid JPEG length");
                 byte[] jpeg = new byte[length];
                 try (DataInputStream input = new DataInputStream(connection.getInputStream())) { input.readFully(jpeg); }
+                long receivedElapsedMs = SystemClock.elapsedRealtime();
+                long gap=previousReceived==0?0:receivedElapsedMs-previousReceived;
+                previousReceived=receivedElapsedMs;
+                runOnUiThread(() -> {if(session==current&&current.active)streamEvent("frame_received",
+                        "frame_id",frameId,"received_elapsed_ms",receivedElapsedMs,"jpeg_bytes",length,
+                        "request_ms",receivedElapsedMs-begin,"interarrival_ms",gap,
+                        "stall_over_1000ms",gap>1000);});
                 bytes += length;
                 if (frameId != lastFrame && !current.displayPending.get()) {
                     BitmapFactory.Options bounds = new BitmapFactory.Options();
@@ -120,6 +137,7 @@ public class ReceiverActivity extends Activity {
                     current.displayPending.set(true);
                     runOnUiThread(() -> {
                         if (session == current && current.active) {
+                            latestFrame = new FrameSnapshot(jpeg, frameId, rotation, receivedElapsedMs);
                             image.setImageBitmap(next); displayed = next;
                             // ImageView/rendering may still reference the old bitmap; let GC reclaim it.
                             status.setText(message);
@@ -132,6 +150,8 @@ public class ReceiverActivity extends Activity {
                 lastFrame = -1; // Sender IDs restart when its activity resumes.
                 Log.w("SmartGlassReceiver", "Receive failed", error);
                 runOnUiThread(() -> { if (session == current && current.active) {
+                    latestFrame = null;
+                    streamEvent("stream_failure","error_type",error.getClass().getSimpleName());
                     image.setImageDrawable(null); displayed = null;
                     status.setText("No live video. Retrying: " + error.getClass().getSimpleName() + ": " + error.getMessage());
                 }});
@@ -145,6 +165,8 @@ public class ReceiverActivity extends Activity {
         }
     }
     private void stop() {
+        connectedHost="";
+        latestFrame = null;
         Session old = session; session = null;
         if (old != null) {
             old.active = false;
