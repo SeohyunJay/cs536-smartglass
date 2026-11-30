@@ -12,6 +12,7 @@ final class FrameServer implements Closeable {
     private volatile Socket client;
     private volatile Frame latest;
     private long nextId;
+    private final String epoch = java.util.UUID.randomUUID().toString();
     private static final class Frame {
         final byte[] jpeg;
         final int rotation;
@@ -47,15 +48,24 @@ final class FrameServer implements Closeable {
                     tail = (tail << 8) | value;
                     if (tail == 0x0d0a0d0a) break;
                 }
-                String line = request.toString("US-ASCII").split("\r\n", 2)[0];
+                String[] lines = request.toString("US-ASCII").split("\r\n");
+                String line = lines[0];
+                String validator = "";
+                for (String header : lines) {
+                    int colon = header.indexOf(':');
+                    if (colon > 0 && header.substring(0, colon).equalsIgnoreCase("If-None-Match"))
+                        validator = header.substring(colon + 1).trim();
+                }
                 Frame frame = latest;
                 if (frame != null && System.nanoTime() - frame.created > 3000000000L) frame = null;
                 boolean valid = line.startsWith("GET /frame.jpg ");
-                String code = !valid ? "404 Not Found" : frame == null ? "503 Service Unavailable" : "200 OK";
-                byte[] body = valid && frame != null ? frame.jpeg : new byte[0];
-                String headers = "HTTP/1.1 " + code + "\r\nContent-Type: image/jpeg\r\nContent-Length: " + body.length
-                        + "\r\nCache-Control: no-store\r\nConnection: close\r\n"
-                        + (valid && frame != null ? "X-Frame-Id: " + frame.id + "\r\nX-Rotation: " + frame.rotation + "\r\n" : "")
+                String etag = frame == null ? "" : "\"" + epoch + "-" + frame.id + "\"";
+                boolean unchanged = valid && frame != null && etag.equals(validator);
+                String code = !valid ? "404 Not Found" : frame == null ? "503 Service Unavailable" : unchanged ? "304 Not Modified" : "200 OK";
+                byte[] body = valid && frame != null && !unchanged ? frame.jpeg : new byte[0];
+                String headers = "HTTP/1.1 " + code + "\r\nContent-Type: image/jpeg\r\n" + (unchanged ? "" : "Content-Length: " + body.length + "\r\n")
+                        + "Cache-Control: no-store\r\nConnection: close\r\n"
+                        + (valid && frame != null ? "ETag: " + etag + "\r\nX-Frame-Id: " + frame.id + "\r\nX-Rotation: " + frame.rotation + "\r\n" : "")
                         + "\r\n";
                 // Close slow readers after a bounded deadline; SO_TIMEOUT only covers reads.
                 Thread watchdog = new Thread(() -> {

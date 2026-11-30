@@ -18,6 +18,7 @@ import com.seohyun.smartglassstream.assistant.FrameSnapshot;
 public class ReceiverActivity extends Activity {
     private EditText address;
     private TextView status;
+    private CheckBox conditionalFrames;
     private ImageView image;
     private Session session;
     private Bitmap displayed;
@@ -54,6 +55,10 @@ public class ReceiverActivity extends Activity {
         stop.setOnClickListener(v -> { stop(); status.setText("Stopped"); });
         controls.addView(stop);
         root.addView(controls);
+        conditionalFrames = new CheckBox(this);
+        conditionalFrames.setText("Avoid repeat frame transfers (reconnect to apply)");
+        conditionalFrames.setChecked(true);
+        root.addView(conditionalFrames);
         status = new TextView(this);
         status.setText("Start the glasses sender, then enter its Wi-Fi IP above.");
         root.addView(status);
@@ -79,13 +84,17 @@ public class ReceiverActivity extends Activity {
         connectedHost=host;
         session = current;
         status.setText("Connecting to " + host + "...");
-        current.thread = new Thread(() -> receive(current, host), "frame-receiver");
+        boolean conditional = conditionalFrames.isChecked();
+        streamEvent("stream_config", "conditional_frames", conditional);
+        current.thread = new Thread(() -> receive(current, host, conditional), "frame-receiver");
         current.thread.start();
     }
-    private void receive(Session current, String host) {
+    private void receive(Session current, String host, boolean conditional) {
         long received = 0, bytes = 0, failures = 0, lastFrame = -1;
         long started = SystemClock.elapsedRealtime();
         long previousReceived=0;
+        String lastEtag = null;
+        int lastJpegBytes = 0;
         while (current.active) {
             long begin = SystemClock.elapsedRealtime();
             HttpURLConnection connection = null;
@@ -97,7 +106,20 @@ public class ReceiverActivity extends Activity {
                 connection.setReadTimeout(2000);
                 connection.setUseCaches(false);
                 connection.setInstanceFollowRedirects(false);
-                if (connection.getResponseCode() != 200) throw new IOException("Sender has no frame yet (HTTP " + connection.getResponseCode() + ")");
+                if (conditional && lastEtag != null) connection.setRequestProperty("If-None-Match", lastEtag);
+                int responseCode = connection.getResponseCode();
+                if (responseCode == 304) {
+                    if (!conditional || lastEtag == null || !lastEtag.equals(connection.getHeaderField("ETag")))
+                        throw new IOException("Unexpected unchanged-frame response");
+                    long unchangedAt = SystemClock.elapsedRealtime();
+                    int avoidedBytes = lastJpegBytes;
+                    // Do not refresh the image timestamp: a repeat is not new evidence.
+                    runOnUiThread(() -> { if (session == current && current.active)
+                        streamEvent("frame_not_modified", "jpeg_bytes", 0,
+                                "avoided_jpeg_bytes", avoidedBytes, "request_ms", unchangedAt-begin); });
+                } else {
+                if (responseCode != 200) throw new IOException("Sender has no frame yet (HTTP " + connection.getResponseCode() + ")");
+                String etag = connection.getHeaderField("ETag");
                 long frameId = Long.parseLong(connection.getHeaderField("X-Frame-Id"));
                 int rotation = Integer.parseInt(connection.getHeaderField("X-Rotation"));
                 if (rotation != 0 && rotation != 90 && rotation != 180 && rotation != 270) throw new IOException("Invalid rotation");
@@ -113,7 +135,7 @@ public class ReceiverActivity extends Activity {
                         "request_ms",receivedElapsedMs-begin,"interarrival_ms",gap,
                         "stall_over_1000ms",gap>1000);});
                 bytes += length;
-                if (frameId != lastFrame && !current.displayPending.get()) {
+                if ((frameId != lastFrame || (etag != null && !etag.equals(lastEtag))) && !current.displayPending.get()) {
                     BitmapFactory.Options bounds = new BitmapFactory.Options();
                     bounds.inJustDecodeBounds = true;
                     BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, bounds);
@@ -127,6 +149,8 @@ public class ReceiverActivity extends Activity {
                         bitmap = rotated;
                     }
                     lastFrame = frameId;
+                    lastEtag = etag;
+                    lastJpegBytes = length;
                     received++;
                     double seconds = Math.max(0.001, (SystemClock.elapsedRealtime() - started) / 1000.0);
                     String message = String.format(Locale.US, "Frames: %d | %.1f fps | %.0fs\nJPEG: %.2f Mbps avg | request: %d ms | errors: %d",
@@ -145,8 +169,10 @@ public class ReceiverActivity extends Activity {
                         current.displayPending.set(false);
                     });
                 }
+                } // Full JPEG response
             } catch (Exception error) {
                 failures++;
+                lastEtag = null;
                 lastFrame = -1; // Sender IDs restart when its activity resumes.
                 Log.w("SmartGlassReceiver", "Receive failed", error);
                 runOnUiThread(() -> { if (session == current && current.active) {
